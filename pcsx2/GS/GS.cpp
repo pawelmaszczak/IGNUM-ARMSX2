@@ -762,7 +762,21 @@ void GSgifTransfer3(u8* mem, u32 size)
 // Manual frameskip target (Android). Set from the UI thread via the JNI
 // setFrameSkip, read on the GS thread in GSRenderer::VSync. Relaxed atomic — a
 // stale read at most mis-skips a single frame, which is harmless.
-static std::atomic<u32> s_manual_frameskip{0};
+// IGNUM Linux manual frameskip.
+static u32 IGNUMReadFrameSkip()
+{
+#if defined(__linux__) && !defined(__ANDROID__)
+    const char* value = std::getenv("IGNUM_FRAMESKIP");
+    if (value && value[0] >= '0' && value[0] <= '5'
+        && value[1] == '\0')
+        return static_cast<u32>(value[0] - '0');
+#endif
+    return 0;
+}
+
+static std::atomic<u32> s_manual_frameskip{
+    IGNUMReadFrameSkip()
+};
 void GSSetManualFrameSkip(u32 frames)
 {
 	s_manual_frameskip.store(frames, std::memory_order_relaxed);
@@ -777,7 +791,20 @@ u32 GSGetManualFrameSkip()
 static std::atomic<u32> s_max_present_fps{0};
 static std::atomic<u32> s_max_present_milli_fps{0};
 static std::atomic<u64> s_max_present_interval{0};
-static std::atomic<bool> s_present_cap_render_skip{false};
+// IGNUM experimental final-render skip.
+static bool IGNUMReadRenderSkip()
+{
+#if defined(__linux__) && !defined(__ANDROID__)
+    const char* value = std::getenv("IGNUM_RENDER_SKIP");
+    return value && value[0] == '1' && value[1] == '\0';
+#else
+    return false;
+#endif
+}
+
+static std::atomic<bool> s_present_cap_render_skip{
+    IGNUMReadRenderSkip()
+};
 // Fast-forward (Turbo) bypasses the present cap so the speed-up is visible. Set
 // from the limiter-mode JNI (Turbo → true, anything else → false) and read on
 // the GS thread in GSRenderer::VSync. Unlimited (frame-limit-off steady state)

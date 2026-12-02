@@ -1134,6 +1134,7 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 	// Manual skipping omits presentation only. Platform-opted FPS caps may additionally omit final
 	// composition after Merge() has verified the current outputs; emulation and GS writes still run.
 	bool fps_cap_present_skip = false;
+    bool ignum_manual_present_skip = false;
 	{
 		const u32 manual_skip = GSGetManualFrameSkip();
 		if (manual_skip > 0)
@@ -1141,7 +1142,12 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 			// Present 1 frame in every (manual_skip + 1).
 			m_manual_frameskip_phase = (m_manual_frameskip_phase + 1) % (manual_skip + 1);
 			if (m_manual_frameskip_phase != 0)
-				skip_frame = true;
+            {
+                skip_frame = true;
+#if defined(__linux__) && !defined(__ANDROID__)
+                ignum_manual_present_skip = true;
+#endif
+            }
 		}
 		else
 		{
@@ -1191,7 +1197,8 @@ void GSRenderer::VSync(u32 field, bool registers_written, bool idle_frame)
 	// correct. Requiring an actual cap-created skip keeps duplicate/manual skips on master's
 	// original full-render path when the default 60 FPS mode is selected.
 	const bool request_skipped_final_render =
-		fps_cap_present_skip && GSGetPresentCapRenderSkip() &&
+		(fps_cap_present_skip || ignum_manual_present_skip) &&
+        GSGetPresentCapRenderSkip() &&
 		GSIsHardwareRenderer() &&
 		m_regs->EXTWRITE.WRITE == 0 &&
 		m_snapshot.empty() && !m_dump && m_dump_frames == 0 &&

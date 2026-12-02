@@ -1,0 +1,20 @@
+name: IGNUM ARMSX2 ARM64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/linux_build_qt.yml
+    with:
+      jobName: "IGNUM Linux ARM64"
+      artifactPrefixName: "IGNUM-ARMSX2-Linux-arm64"
+      os: ubuntu-24.04-arm
+      platform: arm64
+      compiler: clang
+      cmakeflags: ""
+      buildAppImage: true
+      stableBuild: false
